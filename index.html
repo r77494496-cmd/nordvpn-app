@@ -1,0 +1,1512 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>NORDVPN — Mini App</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{
+    --bg:#0b0d10;--panel:rgba(255,255,255,.06);--panel-2:rgba(255,255,255,.10);
+    --text:#fff;--muted:#8b93a1;--line:rgba(255,255,255,.12);
+    --red:#e51c23;--red-2:#ff2d35;--green:#2ecc71;--green-2:#27ae60;
+    --blue:#2ea8ff;--blue-2:#1e90ff;--gold:#f5d78e;--accent:#ff2d35;
+    --glass:rgba(255,255,255,.08);--glass-border:rgba(255,255,255,.18);
+  }
+  [data-theme="neon"]{--accent:#ff4dd2;--bg:#0a0412;--red-2:#ff4dd2;--blue:#00e5ff;--green:#7cff5a;}
+  [data-theme="gold"]{--accent:#ffcc33;--bg:#0a0805;--red-2:#ffcc33;--gold:#ffd700;--green:#e0c060;}
+  [data-theme="forest"]{--accent:#39e27f;--bg:#05100a;--red-2:#39e27f;--green:#39e27f;}
+  [data-theme="ice"]{--accent:#4fc3ff;--bg:#070c14;--red-2:#4fc3ff;--blue:#7fd8ff;}
+
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif;
+    overflow-x:hidden;transition:background .4s;}
+  body{padding-bottom:96px;}
+  .screen{display:none;}
+  .screen.active{display:block;animation:fadeSlide .3s cubic-bezier(.22,.9,.32,1);}
+  @keyframes fadeSlide{from{opacity:0;transform:translateY(10px) scale(.99)}to{opacity:1;transform:none}}
+
+  .glass-ico{
+    width:46px;height:46px;border-radius:14px;
+    background:linear-gradient(135deg,rgba(255,255,255,.18),rgba(255,255,255,.04));
+    border:1px solid rgba(255,255,255,.22);
+    box-shadow:inset 0 1px 1px rgba(255,255,255,.35),0 4px 14px rgba(0,0,0,.35);
+    backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+    display:flex;align-items:center;justify-content:center;
+    font-size:22px;flex-shrink:0;position:relative;overflow:hidden;
+    transition:transform .15s,box-shadow .2s;
+  }
+  .glass-ico::before{
+    content:"";position:absolute;inset:0;
+    background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.35),transparent 60%);
+    pointer-events:none;
+  }
+  .glass-ico:active{transform:scale(.92);}
+
+  .glass-btn{
+    width:40px;height:40px;border-radius:50%;
+    background:linear-gradient(135deg,rgba(255,255,255,.16),rgba(255,255,255,.04));
+    border:1px solid rgba(255,255,255,.2);
+    box-shadow:inset 0 1px 1px rgba(255,255,255,.3),0 4px 12px rgba(0,0,0,.3);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;transition:transform .15s;
+  }
+  .glass-btn:active{transform:scale(.9);}
+
+  .top{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 6px;}
+  .greet{font-size:13px;color:var(--muted);}
+  .title{display:flex;align-items:baseline;gap:8px;font-size:22px;font-weight:800;letter-spacing:-.3px;}
+  .brand{font-size:22px;font-weight:900;font-style:italic;color:var(--accent);
+    text-shadow:0 0 18px color-mix(in srgb,var(--accent) 60%,transparent);
+    animation:brandGlow 3s ease-in-out infinite;}
+  @keyframes brandGlow{0%,100%{filter:brightness(1)}50%{filter:brightness(1.4)}}
+
+  .card{position:relative;margin:10px 12px 0;padding:16px 14px 18px;border-radius:26px;
+    background:
+      radial-gradient(120% 90% at 50% 0%,rgba(255,255,255,.07) 0%,rgba(255,255,255,.02) 45%,rgba(0,0,0,.2) 100%),
+      linear-gradient(180deg,rgba(255,255,255,.04),rgba(0,0,0,.15));
+    border:1px solid var(--glass-border);
+    box-shadow:0 18px 40px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.1);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    overflow:hidden;}
+  .card::before{content:"";position:absolute;left:-10px;top:-16px;width:96px;height:96px;
+    background:radial-gradient(circle at 30% 30%,rgba(46,204,113,.35) 0 18%,transparent 19%),
+    radial-gradient(circle at 55% 45%,rgba(46,204,113,.25) 0 16%,transparent 17%),
+    radial-gradient(circle at 35% 65%,rgba(46,204,113,.3) 0 18%,transparent 19%);
+    filter:blur(1px);pointer-events:none;}
+  .card::after{content:"";position:absolute;right:-12px;top:-20px;width:120px;height:80px;
+    background:radial-gradient(ellipse at 70% 0%,rgba(234,246,255,.25) 0 40%,transparent 70%);
+    pointer-events:none;}
+  .status-row{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;}
+  .status{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;
+    background:rgba(46,204,113,.12);border:1px solid rgba(46,204,113,.45);
+    color:#39e27f;font-weight:700;font-size:13px;letter-spacing:.3px;transition:all .3s;
+    backdrop-filter:blur(8px);}
+  .status.inactive{background:rgba(229,28,35,.12);border-color:rgba(229,28,35,.45);color:#ff6b70;}
+  .status.premium{background:linear-gradient(90deg,rgba(255,215,0,.18),rgba(255,157,0,.18));
+    border-color:rgba(255,215,0,.6);color:#ffd700;
+    box-shadow:0 0 18px rgba(255,215,0,.3);}
+  .dot{width:8px;height:8px;border-radius:50%;background:currentColor;
+    box-shadow:0 0 10px currentColor;animation:pulse 1.6s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.8)}}
+  .until{font-size:13px;color:#c9d1dc;font-weight:600;}
+  .ornament-wrap{position:relative;display:flex;flex-direction:column;align-items:center;padding:22px 0 10px;z-index:2;}
+  .string{width:2px;height:42px;background:linear-gradient(var(--gold),#8a6f2f);
+    transform-origin:top;animation:swing 3.2s ease-in-out infinite;}
+  @keyframes swing{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
+  .ornament{position:relative;width:190px;height:190px;border-radius:50%;
+    background:radial-gradient(circle at 32% 28%,#ff5a60 0%,var(--red) 38%,#a10f15 78%,#6d0a0e 100%);
+    box-shadow:inset -10px -14px 30px rgba(0,0,0,.55),
+    inset 10px 12px 26px rgba(255,255,255,.18),0 18px 40px rgba(229,28,35,.35);
+    display:flex;align-items:center;justify-content:center;
+    border:2px solid color-mix(in srgb,var(--gold) 60%,transparent);
+    animation:swing 3.2s ease-in-out infinite;}
+  .ornament::before{content:"";position:absolute;inset:10px;border-radius:50%;
+    border:1px dashed rgba(255,255,255,.28);}
+  .ornament.premium{
+    background:radial-gradient(circle at 32% 28%,#ffef99 0%,#ffcc33 30%,#c99700 70%,#7a5c00 100%);
+    box-shadow:inset -10px -14px 30px rgba(0,0,0,.55),
+    inset 10px 12px 26px rgba(255,255,255,.3),
+    0 18px 50px rgba(255,204,51,.55);}
+  .cap{position:absolute;top:-14px;width:34px;height:18px;border-radius:6px;
+    background:linear-gradient(var(--gold),#8a6f2f);box-shadow:0 2px 6px rgba(0,0,0,.5);}
+  .hours{font-size:52px;font-weight:900;line-height:1;color:#fff;
+    text-shadow:0 4px 18px rgba(0,0,0,.5);transition:transform .2s;}
+  .hours.bump{animation:bump .4s;}
+  @keyframes bump{0%{transform:scale(1)}50%{transform:scale(1.15)}100%{transform:scale(1)}}
+  .hours-sub{font-size:13px;color:var(--gold);margin-top:6px;letter-spacing:2px;}
+  .snowline{position:absolute;bottom:22px;width:120px;height:2px;background:rgba(255,255,255,.25);}
+  .devices{align-self:center;margin-top:12px;display:inline-flex;align-items:center;gap:8px;
+    padding:9px 16px;border-radius:14px;
+    background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);
+    backdrop-filter:blur(10px);color:#dfe5ee;font-size:13px;font-weight:600;}
+  .devices b{color:#fff;}
+
+  .actions{position:relative;z-index:2;display:flex;flex-direction:column;gap:10px;margin-top:16px;}
+  .btn{width:100%;height:54px;border:none;border-radius:14px;display:flex;align-items:center;
+    justify-content:center;gap:10px;font-size:16px;font-weight:700;color:#fff;cursor:pointer;
+    transition:transform .12s cubic-bezier(.22,.9,.32,1),filter .15s,box-shadow .15s;
+    box-shadow:0 10px 24px rgba(0,0,0,.35);position:relative;overflow:hidden;}
+  .btn:active{transform:scale(.96);filter:brightness(.95);}
+  .btn::after{content:"";position:absolute;inset:0;
+    background:linear-gradient(120deg,transparent 30%,rgba(255,255,255,.2),transparent 70%);
+    transform:translateX(-100%);transition:transform .5s;}
+  .btn:active::after{transform:translateX(100%);}
+  .btn-red{background:linear-gradient(180deg,var(--red-2),var(--red));}
+  .btn-green{background:linear-gradient(180deg,var(--green),var(--green-2));}
+  .btn-blue{background:linear-gradient(180deg,var(--blue),var(--blue-2));}
+  .btn-gold{background:linear-gradient(180deg,#ffd700,#c99700);color:#2a1a00;font-weight:800;}
+  .btn svg{width:20px;height:20px;}
+
+  .promo{position:relative;margin:14px 12px 0;display:flex;align-items:center;gap:12px;
+    padding:14px;border-radius:16px;background:linear-gradient(135deg,#f7e8c2,#e9cf9a);
+    color:#2a1a00;box-shadow:0 12px 28px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.4);
+    animation:promoPulse 2.4s ease-in-out infinite;}
+  @keyframes promoPulse{0%,100%{box-shadow:0 12px 28px rgba(0,0,0,.45)}
+    50%{box-shadow:0 12px 38px rgba(229,28,35,.4)}}
+  .promo .gift{font-size:34px;animation:bounce 1.2s infinite;}
+  @keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+  .promo-text h4{margin:0 0 2px;font-size:15px;font-weight:900;}
+  .promo-text p{margin:0;font-size:12.5px;color:#5a4114;line-height:1.35;}
+  .promo-text .accent{color:#d81f26;font-weight:800;}
+  .promo-arrow{margin-left:auto;width:44px;height:44px;border-radius:14px;
+    background:linear-gradient(180deg,var(--red-2),var(--red));display:flex;
+    align-items:center;justify-content:center;color:#fff;font-size:20px;font-weight:900;
+    box-shadow:0 6px 14px rgba(229,28,35,.5);cursor:pointer;transition:transform .15s;}
+  .promo-arrow:active{transform:scale(.9);}
+  .promo-close{position:absolute;right:-8px;top:-10px;width:26px;height:26px;border-radius:50%;
+    background:#1a1410;border:2px solid var(--gold);color:var(--gold);font-size:13px;
+    font-weight:900;display:flex;align-items:center;justify-content:center;cursor:pointer;}
+
+  .email-card{position:relative;margin:14px 12px 0;padding:16px;border-radius:20px;
+    background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(0,0,0,.1));
+    border:1px solid var(--glass-border);overflow:hidden;backdrop-filter:blur(12px);}
+  .email-card .snow{position:absolute;right:-10px;top:-10px;font-size:52px;opacity:.9;}
+  .email-card .mail-ico{font-size:30px;margin-bottom:6px;display:inline-block;
+    animation:float 2.4s ease-in-out infinite;}
+  @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+  .email-card h4{margin:0 0 4px;font-size:15px;font-weight:800;}
+  .email-card p{margin:0 0 12px;font-size:12.5px;color:var(--muted);line-height:1.4;}
+
+  .quick{margin:18px 12px 0;}
+  .quick h3{font-size:17px;font-weight:800;margin:0 0 10px;}
+  .quick-box{position:relative;background:rgba(255,255,255,.04);
+    border:1px solid var(--glass-border);border-radius:20px;overflow:hidden;
+    backdrop-filter:blur(12px);}
+  .q-row{display:flex;align-items:center;gap:14px;padding:14px;
+    border-bottom:1px solid rgba(255,255,255,.07);cursor:pointer;transition:background .15s;}
+  .q-row:active{background:rgba(255,255,255,.06);}
+  .q-row:last-child{border-bottom:none;}
+  .q-title{font-size:15px;font-weight:800;}
+  .q-sub{font-size:12.5px;color:var(--muted);line-height:1.35;}
+  .q-arrow{margin-left:auto;color:#6f7a88;font-size:20px;transition:transform .15s;}
+  .q-row:active .q-arrow{transform:translateX(4px);}
+
+  .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:30;height:84px;
+    background:rgba(12,15,20,.75);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+    border-top:1px solid var(--glass-border);
+    display:flex;align-items:flex-end;justify-content:space-around;padding:8px 6px 16px;}
+  .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;
+    color:#7d8694;font-weight:600;cursor:pointer;transition:color .2s,transform .15s;}
+  .tab:active{transform:scale(.92);}
+  .tab svg{width:22px;height:22px;fill:#7d8694;transition:fill .2s,transform .2s;}
+  .tab.active{color:var(--accent);}
+  .tab.active svg{fill:var(--accent);transform:scale(1.08);}
+  .tab-center{position:relative;flex:0 0 68px;cursor:pointer;}
+  .tab-center .fab{
+    position:absolute;top:-40px;left:50%;transform:translateX(-50%);
+    width:64px;height:64px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#ff6b70,var(--red) 60%,#9d0d12);
+    border:3px solid var(--bg);display:flex;align-items:center;justify-content:center;
+    box-shadow:0 12px 28px color-mix(in srgb,var(--accent) 60%,transparent),
+               0 0 0 6px color-mix(in srgb,var(--bg) 85%,transparent);
+    z-index:2;transition:transform .15s;}
+  .tab-center .fab:active{transform:translateX(-50%) scale(.9);}
+  .tab-center .fab svg{width:28px;height:28px;fill:#fff;}
+  .tab-center span{position:absolute;bottom:-2px;left:50%;transform:translateX(-50%);
+    font-size:11px;color:#7d8694;font-weight:600;white-space:nowrap;}
+  .tab-center.active span{color:var(--accent);}
+
+  .section{padding:14px 14px 4px;}
+  .section h2{margin:0 0 6px;font-size:22px;font-weight:800;}
+  .section h3{margin:18px 0 8px;font-size:15px;font-weight:700;color:#dfe5ee;}
+  .muted{color:var(--muted);font-size:13px;line-height:1.4;}
+  .box{background:rgba(255,255,255,.04);border:1px solid var(--glass-border);
+    border-radius:18px;padding:14px;margin-bottom:12px;
+    backdrop-filter:blur(12px);animation:fadeSlide .25s ease;}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+  .row + .row{margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08);}
+  .k{color:var(--muted);font-size:13px;}
+  .v{font-weight:700;font-size:14px;}
+
+  .bar{height:10px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:10px;}
+  .bar > i{display:block;height:100%;width:0%;border-radius:999px;
+    background:linear-gradient(90deg,var(--blue),var(--green));
+    transition:width .6s cubic-bezier(.22,.9,.32,1);}
+
+  .plan{position:relative;background:rgba(255,255,255,.04);border:1px solid var(--glass-border);
+    border-radius:18px;padding:16px;margin-bottom:12px;cursor:pointer;transition:all .18s;
+    backdrop-filter:blur(12px);}
+  .plan:active{transform:scale(.98);}
+  .plan.selected{border-color:var(--accent);
+    box-shadow:0 0 0 1px var(--accent) inset,
+               0 10px 24px color-mix(in srgb,var(--accent) 25%,transparent);}
+  .plan.premium{background:linear-gradient(135deg,rgba(255,215,0,.12),rgba(255,157,0,.06));
+    border-color:rgba(255,215,0,.45);}
+  .plan.premium.selected{border-color:#ffd700;
+    box-shadow:0 0 0 1px #ffd700 inset,0 10px 30px rgba(255,215,0,.35);}
+  .plan .badge{position:absolute;top:-10px;right:14px;background:var(--accent);color:#fff;
+    font-size:11px;font-weight:800;padding:4px 10px;border-radius:999px;
+    animation:badgePulse 1.6s ease-in-out infinite;}
+  .plan .badge.gold{background:linear-gradient(90deg,#ffd700,#ff9d00);color:#2a1a00;}
+  @keyframes badgePulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+  .plan h4{margin:0 0 4px;font-size:16px;font-weight:800;}
+  .plan .price{font-size:22px;font-weight:900;}
+  .plan .price small{font-size:12px;color:var(--muted);font-weight:600;}
+  .plan ul{margin:10px 0 0;padding:0;list-style:none;font-size:13px;color:#c9d1dc;line-height:1.7;}
+  .plan ul li::before{content:"✓ ";color:var(--green);font-weight:900;}
+  .plan.premium ul li::before{color:#ffd700;}
+  .plan .unlim-tag{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;
+    background:linear-gradient(90deg,var(--gold),#ff9d00);color:#2a1a00;
+    font-size:10px;font-weight:900;}
+  .plan .prem-tag{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;
+    background:linear-gradient(90deg,#ffd700,#ff9d00);color:#2a1a00;
+    font-size:10px;font-weight:900;}
+
+  .profile-head{display:flex;align-items:center;gap:14px;}
+  .avatar{width:64px;height:64px;border-radius:50%;position:relative;
+    background:radial-gradient(circle at 35% 30%,#ff6b70,#a10f15);
+    display:flex;align-items:center;justify-content:center;
+    font-size:26px;font-weight:900;border:2px solid var(--gold);}
+  .avatar.premium{
+    background:radial-gradient(circle at 35% 30%,#ffef99,#c99700);
+    box-shadow:0 0 20px rgba(255,215,0,.5);}
+  .avatar::after{content:"";position:absolute;right:2px;bottom:2px;width:12px;height:12px;
+    border-radius:50%;background:#39e27f;border:2px solid var(--bg);
+    animation:pulse 1.6s infinite;}
+  .profile-name{font-size:18px;font-weight:800;}
+  .profile-tag{display:inline-block;margin-top:4px;padding:4px 10px;border-radius:999px;
+    background:rgba(46,204,113,.12);border:1px solid rgba(46,204,113,.45);
+    color:#39e27f;font-size:12px;font-weight:700;}
+  .profile-tag.inactive{background:rgba(229,28,35,.12);border-color:rgba(229,28,35,.45);color:#ff6b70;}
+  .profile-tag.premium{background:linear-gradient(90deg,rgba(255,215,0,.22),rgba(255,157,0,.22));
+    border-color:rgba(255,215,0,.65);color:#ffd700;}
+  .profile-user{font-size:13px;color:var(--muted);margin-top:4px;}
+
+  .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px;}
+  .stat-card{position:relative;background:rgba(255,255,255,.04);
+    border:1px solid var(--glass-border);border-radius:18px;padding:14px;overflow:hidden;
+    backdrop-filter:blur(12px);}
+  .stat-label{font-size:11px;letter-spacing:.6px;color:var(--muted);font-weight:700;text-transform:uppercase;}
+  .stat-val{font-size:22px;font-weight:900;margin-top:6px;line-height:1.15;}
+  .stat-mini{margin-top:8px;font-size:12px;color:var(--muted);line-height:1.3;}
+  .stat-btn{margin-top:10px;display:inline-block;padding:8px 14px;border-radius:10px;
+    background:rgba(229,28,35,.18);border:1px solid rgba(229,28,35,.5);color:#ff6b70;
+    font-size:13px;font-weight:800;cursor:pointer;transition:transform .12s;}
+  .stat-btn:active{transform:scale(.94);}
+
+  .tap-wrap{text-align:center;padding:14px 14px 20px;}
+  .tap-chips{display:flex;gap:8px;justify-content:center;margin:10px 0 14px;}
+  .chip{padding:9px 16px;border-radius:999px;
+    background:rgba(255,255,255,.06);border:1px solid var(--glass-border);
+    font-size:12.5px;font-weight:700;color:#dce3ec;cursor:pointer;
+    transition:transform .12s,background .15s;backdrop-filter:blur(10px);}
+  .chip:active{transform:scale(.95);background:rgba(255,255,255,.12);}
+  .tap-panel{position:relative;margin:0 0 10px;padding:16px 12px 22px;border-radius:26px;
+    background:radial-gradient(120% 90% at 50% 0%,rgba(255,45,53,.15) 0%,rgba(0,0,0,.4) 60%,rgba(0,0,0,.6) 100%);
+    border:1px solid color-mix(in srgb,var(--accent) 55%,transparent);
+    backdrop-filter:blur(14px);
+    box-shadow:0 0 40px color-mix(in srgb,var(--accent) 18%,transparent) inset;}
+  .tap-mini-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;}
+  .tap-mini{background:rgba(255,255,255,.06);border:1px solid var(--glass-border);
+    border-radius:14px;padding:8px 4px;font-size:10.5px;font-weight:700;
+    color:#e8d3d6;cursor:pointer;transition:transform .12s;backdrop-filter:blur(8px);}
+  .tap-mini:active{transform:scale(.95);}
+  .tap-mini .emo{font-size:20px;display:block;margin-bottom:2px;}
+  .tap-timer{font-size:28px;font-weight:900;letter-spacing:-.5px;margin:6px 0 10px;transition:transform .15s;}
+  .tap-timer.bump{transform:scale(1.06);}
+  .tap-league{display:flex;align-items:center;justify-content:space-between;
+    font-size:13px;font-weight:700;color:#d9c2c6;margin-bottom:6px;}
+  .tap-progress{height:8px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden;margin-bottom:18px;}
+  .tap-progress > i{display:block;height:100%;width:18%;
+    background:linear-gradient(90deg,var(--accent),#ff8a8e);transition:width .4s;}
+  .cap-big{width:230px;height:230px;margin:0 auto;border-radius:50%;position:relative;
+    background:radial-gradient(circle at 35% 28%,#ff5b60 0%,var(--red) 40%,#8d0a0f 100%);
+    border:10px solid rgba(238,246,255,.85);
+    box-shadow:0 0 0 6px rgba(185,216,239,.6),0 0 0 12px rgba(234,246,255,.4),
+      0 24px 50px rgba(229,28,35,.5),inset 0 0 40px rgba(0,0,0,.45);
+    display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;
+    transition:transform .06s cubic-bezier(.22,.9,.32,1);overflow:hidden;
+    will-change:transform;transform:translateZ(0);}
+  .cap-big:active{transform:scale(.93);}
+  .cap-big.tap-anim{animation:capTap .18s;}
+  @keyframes capTap{0%{transform:scale(1)}40%{transform:scale(.92)}100%{transform:scale(1)}}
+  .cap-big .brandbig{font-size:34px;font-weight:900;font-style:italic;color:#fff;
+    text-shadow:0 0 18px rgba(255,255,255,.7),0 0 40px rgba(46,168,255,.8);}
+  .cap-big::before{content:"❄";position:absolute;left:22px;top:18px;font-size:22px;color:#fff;opacity:.9;}
+  .cap-big::after{content:"❄";position:absolute;right:26px;bottom:20px;font-size:18px;color:#fff;opacity:.85;}
+  .tap-caption{margin-top:14px;color:#8d9099;font-size:14px;font-weight:600;}
+  .energy-row{display:flex;justify-content:space-between;margin-top:14px;
+    font-size:12px;color:#c7ccd4;font-weight:700;}
+
+  .float-plus{position:fixed;pointer-events:none;font-weight:900;color:#39e27f;
+    font-size:20px;text-shadow:0 0 10px rgba(57,226,127,.8);
+    animation:floatUp .6s ease-out forwards;z-index:10;will-change:transform,opacity;}
+  @keyframes floatUp{0%{opacity:1;transform:translate(-50%,0) scale(1)}
+    100%{opacity:0;transform:translate(-50%,-50px) scale(1.3)}}
+
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.65);backdrop-filter:blur(5px);
+    display:none;z-index:60;animation:fadeIn .2s;}
+  .modal.open{display:block;}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  .sheet{position:absolute;left:0;right:0;bottom:0;
+    background:rgba(20,24,31,.95);backdrop-filter:blur(20px);
+    border-radius:24px 24px 0 0;padding:18px 16px 26px;
+    border-top:1px solid var(--glass-border);
+    animation:up .28s cubic-bezier(.22,.9,.32,1);
+    max-height:85vh;overflow:auto;}
+  @keyframes up{from{transform:translateY(60px);opacity:.6}to{transform:none;opacity:1}}
+  .sheet h3{margin:0 0 14px;font-size:18px;font-weight:800;}
+  .sheet .grab{width:44px;height:4px;border-radius:999px;background:rgba(255,255,255,.2);
+    margin:0 auto 14px;}
+  .menu-item{display:flex;align-items:center;gap:14px;padding:14px 6px;
+    border-bottom:1px solid rgba(255,255,255,.07);cursor:pointer;transition:background .15s;}
+  .menu-item:active{background:rgba(255,255,255,.06);}
+  .menu-item:last-child{border-bottom:none;}
+  .menu-ico{width:42px;height:42px;border-radius:12px;
+    background:linear-gradient(135deg,rgba(255,255,255,.14),rgba(255,255,255,.03));
+    border:1px solid rgba(255,255,255,.16);
+    display:flex;align-items:center;justify-content:center;font-size:20px;
+    backdrop-filter:blur(8px);}
+  .menu-label{font-size:15px;font-weight:700;}
+  .menu-item.support .menu-label{color:#39a7ff;}
+
+  .dev{display:flex;align-items:center;gap:12px;padding:12px 0;
+    border-bottom:1px solid rgba(255,255,255,.07);animation:fadeSlide .25s;}
+  .dev:last-child{border-bottom:none;}
+  .dev-ico{width:40px;height:40px;border-radius:12px;
+    background:linear-gradient(135deg,rgba(255,255,255,.14),rgba(255,255,255,.03));
+    border:1px solid rgba(255,255,255,.16);
+    display:flex;align-items:center;justify-content:center;font-size:18px;
+    backdrop-filter:blur(8px);}
+  .dev-name{font-weight:700;font-size:14px;}
+  .dev-sub{font-size:12px;color:var(--muted);}
+  .dev-del{margin-left:auto;color:#ff5a60;font-size:12px;font-weight:700;cursor:pointer;
+    padding:6px 10px;border-radius:8px;transition:background .15s;}
+  .dev-del:active{background:rgba(229,28,35,.2);}
+
+  .key-box{display:flex;gap:8px;align-items:center;
+    background:rgba(255,255,255,.04);border:1px dashed rgba(255,255,255,.2);
+    border-radius:14px;padding:12px;margin-top:10px;}
+  .key-box code{flex:1;font-size:12px;color:#9fe6ff;word-break:break-all;}
+  .copy-btn{background:var(--blue);border:none;color:#fff;font-weight:700;font-size:12px;
+    padding:8px 12px;border-radius:10px;cursor:pointer;transition:transform .12s;}
+  .copy-btn:active{transform:scale(.92);}
+
+  .input{width:100%;height:48px;border-radius:12px;background:rgba(255,255,255,.06);
+    border:1px solid var(--glass-border);color:#fff;padding:0 14px;font-size:15px;
+    outline:none;margin-bottom:10px;backdrop-filter:blur(8px);}
+  .input:focus{border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 20%,transparent);}
+
+  .spinner{width:44px;height:44px;border-radius:50%;border:4px solid rgba(255,255,255,.15);
+    border-top-color:var(--accent);animation:spin .8s linear infinite;margin:20px auto;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .toast{position:fixed;left:50%;bottom:100px;transform:translate(-50%,20px);
+    background:rgba(31,39,51,.95);color:#fff;padding:10px 16px;border-radius:12px;
+    font-size:13px;font-weight:600;opacity:0;pointer-events:none;
+    transition:.25s cubic-bezier(.22,.9,.32,1);z-index:80;
+    border:1px solid var(--glass-border);max-width:90%;text-align:center;
+    backdrop-filter:blur(10px);}
+  .toast.show{opacity:1;transform:translate(-50%,0);}
+
+  .admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;}
+  .admin-stat{background:rgba(255,255,255,.04);border:1px solid var(--glass-border);
+    border-radius:16px;padding:12px;font-size:12px;color:var(--muted);
+    backdrop-filter:blur(10px);transition:transform .15s;}
+  .admin-stat:active{transform:scale(.97);}
+  .admin-stat b{display:block;font-size:22px;margin-top:4px;color:#fff;}
+  .admin-row{display:flex;align-items:center;gap:10px;padding:10px 0;
+    border-bottom:1px solid rgba(255,255,255,.07);font-size:13px;}
+  .admin-row:last-child{border-bottom:none;}
+  .admin-row .who{font-weight:700;}
+  .admin-row .meta{color:var(--muted);font-size:12px;}
+  .admin-badge{padding:3px 8px;border-radius:999px;font-size:10px;font-weight:800;
+    background:rgba(46,204,113,.15);color:#39e27f;border:1px solid rgba(46,204,113,.4);}
+  .admin-badge.no{background:rgba(229,28,35,.15);color:#ff6b70;border-color:rgba(229,28,35,.4);}
+  .admin-badge.ban{background:rgba(229,28,35,.25);color:#ff3b45;border-color:#ff3b45;}
+  .admin-badge.premium{background:linear-gradient(90deg,rgba(255,215,0,.25),rgba(255,157,0,.25));
+    color:#ffd700;border-color:rgba(255,215,0,.6);}
+
+  .theme-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}
+  .theme-swatch{width:44px;height:44px;border-radius:50%;cursor:pointer;
+    border:3px solid transparent;transition:transform .15s,border-color .15s;}
+  .theme-swatch:active{transform:scale(.9);}
+  .theme-swatch.active{border-color:#fff;}
+  .theme-swatch[data-theme="dark"]{background:linear-gradient(135deg,#0b0d10,#e51c23);}
+  .theme-swatch[data-theme="neon"]{background:linear-gradient(135deg,#0a0412,#ff2d95);}
+  .theme-swatch[data-theme="gold"]{background:linear-gradient(135deg,#0a0805,#ffcc33);}
+  .theme-swatch[data-theme="forest"]{background:linear-gradient(135deg,#05100a,#39e27f);}
+  .theme-swatch[data-theme="ice"]{background:linear-gradient(135deg,#070c14,#4fc3ff);}
+
+  .confetti{position:fixed;width:10px;height:10px;border-radius:2px;pointer-events:none;
+    z-index:90;animation:confettiFall 1.5s ease-out forwards;}
+  @keyframes confettiFall{0%{opacity:1;transform:translate(0,0) rotate(0)}
+    100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(720deg)}}
+
+  .ripple{position:absolute;border-radius:50%;background:rgba(255,255,255,.35);
+    transform:scale(0);animation:rippleAnim .6s ease-out;pointer-events:none;}
+  @keyframes rippleAnim{to{transform:scale(4);opacity:0}}
+
+  .switch{display:inline-flex;align-items:center;}
+  .switch input{display:none;}
+  .switch span{width:44px;height:24px;border-radius:999px;background:rgba(255,255,255,.1);
+    border:1px solid var(--glass-border);position:relative;transition:background .25s;cursor:pointer;}
+  .switch span::after{content:"";position:absolute;left:2px;top:2px;width:18px;height:18px;
+    border-radius:50%;background:#fff;transition:transform .25s cubic-bezier(.22,.9,.32,1);}
+  .switch input:checked + span{background:var(--green);border-color:var(--green);}
+  .switch input:checked + span::after{transform:translateX(20px);}
+</style>
+</head>
+<body>
+
+<div class="screen active" id="screen-home">
+  <div class="top">
+    <div>
+      <div class="greet">Зима пришла, <span id="username">@user</span></div>
+      <div class="title">Личный кабинет <span class="brand">NORDVPN</span></div>
+    </div>
+    <div class="glass-btn bell" onclick="toast('Уведомлений нет')">🔔</div>
+  </div>
+
+  <div class="card">
+    <div class="status-row">
+      <div class="status inactive" id="statusPill"><span class="dot"></span> <span id="statusText">VPN НЕ АКТИВЕН</span></div>
+      <div class="until" id="untilLabel">до —</div>
+    </div>
+    <div class="ornament-wrap">
+      <div class="string"></div>
+      <div class="ornament" id="ornament">
+        <div class="cap"></div>
+        <div style="text-align:center">
+          <div class="hours" id="daysLeft">0</div>
+          <div class="hours-sub" id="hoursSub">— дней —</div>
+        </div>
+      </div>
+      <div class="snowline"></div>
+      <div class="devices">📱 Устройства: <b id="devCounter">0 из 1</b></div>
+    </div>
+    <div class="actions">
+      <button class="btn btn-red" onclick="connectVpn()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>
+        Подключить VPN
+      </button>
+      <button class="btn btn-green" onclick="go('subs')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+        Оформить подписку
+      </button>
+      <button class="btn btn-blue" onclick="go('subs');setTimeout(()=>document.getElementById('devicesBlock').scrollIntoView({behavior:'smooth'}),150)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>
+        Добавить устройства
+      </button>
+    </div>
+  </div>
+
+  <div class="email-card" id="emailCard">
+    <div class="snow">🎄</div>
+    <div class="mail-ico">📬</div>
+    <h4>Привяжи email для входа с сайта</h4>
+    <p>Добавь почту, чтобы заходить в кабинет через браузер, а не только из Telegram.</p>
+    <button class="btn btn-blue" style="height:46px;font-size:14px" onclick="openModal('emailModal')">Привязать email</button>
+  </div>
+
+  <div class="promo" id="promoBanner">
+    <div class="promo-close" onclick="document.getElementById('promoBanner').remove()">×</div>
+    <div class="gift">🎁</div>
+    <div class="promo-text">
+      <h4>Новогодний конкурс</h4>
+      <p>MacBook Pro, iPhone<br><span class="accent">и ещё 8 призов</span></p>
+    </div>
+    <div class="promo-arrow" onclick="go('subs')">➜</div>
+  </div>
+
+  <div class="quick">
+    <h3>Быстрые действия</h3>
+    <div class="quick-box">
+      <div class="q-row" onclick="go('tap')">
+        <div class="glass-ico">💼</div>
+        <div><div class="q-title">Подработка</div><div class="q-sub">Выполняй задания — получай дни VPN.</div></div>
+        <div class="q-arrow">›</div>
+      </div>
+      <div class="q-row" onclick="go('tap')">
+        <div class="glass-ico">💸</div>
+        <div><div class="q-title">Тапай VPN</div><div class="q-sub">Каждый тап + 10 сек VPN и больше</div></div>
+        <div class="q-arrow">›</div>
+      </div>
+      <div class="q-row" onclick="go('subs');setTimeout(()=>document.getElementById('devicesBlock').scrollIntoView({behavior:'smooth'}),150)">
+        <div class="glass-ico">📟</div>
+        <div><div class="q-title">Устройства</div><div class="q-sub">Твои подключённые устройства.</div></div>
+        <div class="q-arrow">›</div>
+      </div>
+      <div class="q-row" onclick="go('profile')">
+        <div class="glass-ico">🎁</div>
+        <div><div class="q-title">Пригласи друга</div><div class="q-sub">+7 дней VPN за каждого друга, который оплатит подписку.</div></div>
+        <div class="q-arrow">›</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="screen" id="screen-subs">
+  <div class="section">
+    <h2>Подписка</h2>
+    <div class="muted" style="margin-bottom:10px">Управление тарифом, устройствами и ключом</div>
+
+    <div class="box">
+      <div class="row"><span class="k">Статус</span><span class="v" id="subStatusLabel" style="color:#ff6b70">● Не активна</span></div>
+      <div class="row"><span class="k">Тариф</span><span class="v" id="subPlanLabel">Отсутствует</span></div>
+      <div class="row"><span class="k">Действует до</span><span class="v" id="subUntilLabel">—</span></div>
+      <div class="row"><span class="k">Осталось</span><span class="v" id="subLeftLabel">0 дней</span></div>
+    </div>
+
+    <div class="box">
+      <div class="row"><span class="k">Трафик</span><span class="v" id="trafficLabel">0 ГБ из 0 ГБ</span></div>
+      <div class="bar"><i id="trafficBar" style="width:0%"></i></div>
+    </div>
+
+    <h3>Прайс-лист</h3>
+    <div class="plan" data-plan="month" onclick="selectPlan(this)">
+      <h4>1 месяц</h4>
+      <div class="price">199 ₽ <small>/ мес</small></div>
+      <ul><li>100 ГБ трафика</li><li>1 устройство</li><li>Серверы: NL, DE, FI</li></ul>
+    </div>
+    <div class="plan selected" data-plan="year" onclick="selectPlan(this)">
+      <div class="badge">-40%</div>
+      <h4>12 месяцев</h4>
+      <div class="price">1 428 ₽ <small>/ год</small></div>
+      <ul><li>Безлимитный трафик</li><li>3 устройства</li><li>Все серверы</li><li>Приоритетная поддержка</li></ul>
+    </div>
+    <div class="plan" data-plan="life" onclick="selectPlan(this)">
+      <h4>Навсегда <span class="unlim-tag">БЕЗЛИМИТ</span></h4>
+      <div class="price">4 990 ₽ <small>/ раз</small></div>
+      <ul><li>Безлимитный трафик ∞</li><li>5 устройств</li><li>Все серверы + новые</li><li>Безлимит навсегда</li></ul>
+    </div>
+    <div class="plan premium" data-plan="premium" onclick="selectPlan(this)">
+      <div class="badge gold">PREMIUM</div>
+      <h4>Premium VPN <span class="prem-tag">∞</span></h4>
+      <div class="price">5 990 ₽ <small>/ год</small></div>
+      <ul>
+        <li>Безлимитный трафик ∞</li>
+        <li>10 устройств</li>
+        <li>Приоритетные серверы</li>
+        <li>Поддержка 24/7</li>
+        <li>Золотой статус</li>
+      </ul>
+    </div>
+
+    <button class="btn btn-green" onclick="openPay()">
+      Оформить — <span id="paySum">1 428 ₽</span>
+    </button>
+
+    <h3>Ключ подписки</h3>
+    <div class="box">
+      <div class="muted">Вставляется в Hiddify / v2rayN / Streisand.</div>
+      <div class="key-box">
+        <code id="subKey">— нет активной подписки —</code>
+        <button class="copy-btn" onclick="copyKey()">Копировать</button>
+      </div>
+    </div>
+
+    <div id="devicesBlock">
+      <h3 id="devTitle">Устройства (0 из 1)</h3>
+      <div class="box" id="devicesBox"></div>
+    </div>
+  </div>
+</div>
+
+<div class="screen" id="screen-tap">
+  <div class="tap-wrap">
+    <div class="tap-chips">
+      <div class="chip" onclick="go('subs');selectPlanByKey('life')">✌️ Получить безлимит</div>
+      <div class="chip" onclick="toast('Прокачка тапа: скоро')">😎 Прокачать тап</div>
+    </div>
+
+    <div class="tap-panel" id="tapPanel">
+      <div class="tap-mini-grid">
+        <div class="tap-mini" onclick="toast('Скины скоро')"><span class="emo">🎨</span>Скины</div>
+        <div class="tap-mini" onclick="toast('Серия тапов +1')"><span class="emo">🔥</span>В ударе 1</div>
+        <div class="tap-mini" onclick="toast('История пуста')"><span class="emo">🗓️</span>История</div>
+        <div class="tap-mini" onclick="toast('Лига 1 из 5')"><span class="emo">🏆</span>Лиги</div>
+      </div>
+
+      <div class="tap-timer" id="tapTimer">0 ч 00 мин 00 сек</div>
+      <div class="tap-league"><span>😶 Новичок ›</span><span>Лига 1/5</span></div>
+      <div class="tap-progress"><i id="leagueBar"></i></div>
+
+      <div class="cap-big" id="capBig">
+        <div class="brandbig">NORDVPN</div>
+      </div>
+      <div class="tap-caption">Тапай крышку (+10 сек)</div>
+
+      <div class="energy-row">
+        <span>⚡ Энергия: <b id="energyVal">1250 / 1250</b></span>
+        <span>Монеты: <b id="coinVal">0</b></span>
+      </div>
+    </div>
+
+    <button class="btn btn-blue" style="height:48px;font-size:14px;margin-top:6px" onclick="exchangeCoins()">
+      Обменять 100 монет → +1 день
+    </button>
+  </div>
+</div>
+
+<div class="screen" id="screen-profile">
+  <div class="section">
+    <h2 id="profileTitle">Профиль</h2>
+    <div class="muted" style="margin-bottom:14px">Управляй аккаунтом, безопасностью и настройками NORDVPN.</div>
+
+    <div class="box">
+      <div class="profile-head">
+        <div class="avatar" id="avatarLetter">U</div>
+        <div>
+          <div class="profile-name" id="profileName">Пользователь</div>
+          <div class="profile-tag inactive" id="profileTag">✗ Не активна</div>
+          <div class="profile-user" id="profileUsername">@user</div>
+        </div>
+      </div>
+      <button class="btn btn-red" style="margin-top:14px;height:48px;font-size:14px" onclick="go('subs')">Продлить подписку</button>
+      <button class="btn" style="margin-top:10px;height:46px;font-size:14px;background:rgba(255,255,255,.06);border:1px solid var(--glass-border)" onclick="openModal('promoModal')">🎟️ Промокод</button>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-card">
+        <div class="stat-label">📱 Устройства</div>
+        <div class="stat-val" id="profDevVal">0 / 1</div>
+        <div class="stat-mini" id="profDevMini">Нет подписки</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">👆 Натапано</div>
+        <div class="stat-val" id="profileTapVal">0 ч 00 мин 00 сек</div>
+        <div class="stat-btn" onclick="go('tap')">Тапать</div>
+      </div>
+    </div>
+
+    <div class="box" style="margin-top:14px">
+      <div style="font-size:15px;font-weight:800;margin-bottom:6px">👥 Приведи друга</div>
+      <div class="muted">Друг получит 24 часа бесплатно, а ты +7 дней VPN за каждого друга, который оплатит подписку.</div>
+      <div class="key-box">
+        <code id="refLink">t.me/nordvpnbot?start=ref000</code>
+        <button class="copy-btn" onclick="copyRef()">Копировать</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="screen" id="screen-more">
+  <div class="section">
+    <h2>Ещё</h2>
+    <div class="muted">Дополнительные функции и сервисы</div>
+
+    <div class="box" style="margin-top:14px" id="moreBox">
+      <div class="menu-item" onclick="openModal('settingsModal')">
+        <div class="menu-ico">⚙️</div>
+        <div class="menu-label">Настройки (для всех)</div>
+      </div>
+      <div class="menu-item" onclick="openModal('adminLoginModal')">
+        <div class="menu-ico">🔐</div>
+        <div class="menu-label">Вход в админ-панель</div>
+      </div>
+      <div class="menu-item" onclick="toast('LTE режим включён')"><div class="menu-ico">🏳️</div><div class="menu-label">LTE режим</div></div>
+      <div class="menu-item" onclick="toast('Игры: скоро')"><div class="menu-ico">🎮</div><div class="menu-label">Игры</div></div>
+      <div class="menu-item" onclick="go('tap')"><div class="menu-ico">💼</div><div class="menu-label">Подработка</div></div>
+      <div class="menu-item" onclick="spinRoulette()"><div class="menu-ico">🌀</div><div class="menu-label">Рулетка</div></div>
+      <div class="menu-item" onclick="go('profile')"><div class="menu-ico">👥</div><div class="menu-label">Пригласить друга</div></div>
+      <div class="menu-item" onclick="toast('Подарочный сертификат создан')"><div class="menu-ico">🎁</div><div class="menu-label">Подарить NORDVPN</div></div>
+      <div class="menu-item support" onclick="toast('Поддержка: @nordvpn_support')"><div class="menu-ico">🎧</div><div class="menu-label">Поддержка</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="screen" id="screen-admin">
+  <div class="section">
+    <h2>Админ-панель</h2>
+    <div class="muted">Только для владельца</div>
+
+    <div class="admin-grid">
+      <div class="admin-stat" onclick="adminStats()">Всего<b id="admTotal">0</b></div>
+      <div class="admin-stat" onclick="adminStats()">Активных<b id="admActive">0</b></div>
+      <div class="admin-stat" onclick="adminStats()">Выручка сегодня<b id="admRevToday">0 ₽</b></div>
+      <div class="admin-stat" onclick="adminOrders()">Заявок<b id="admCardPending">0</b></div>
+    </div>
+
+    <h3>Тема оформления</h3>
+    <div class="box">
+      <div class="theme-row" id="themeRow">
+        <div class="theme-swatch active" data-theme="dark" onclick="setTheme('dark')" title="Тёмная"></div>
+        <div class="theme-swatch" data-theme="neon" onclick="setTheme('neon')" title="Неон"></div>
+        <div class="theme-swatch" data-theme="gold" onclick="setTheme('gold')" title="Золото"></div>
+        <div class="theme-swatch" data-theme="forest" onclick="setTheme('forest')" title="Лес"></div>
+        <div class="theme-swatch" data-theme="ice" onclick="setTheme('ice')" title="Лёд"></div>
+      </div>
+    </div>
+
+    <h3>Поиск пользователя</h3>
+    <div class="box">
+      <input class="input" id="adminSearch" placeholder="ID, имя или @username" oninput="adminSearchUsers()">
+      <div id="adminUsersList"><div class="muted">Пусто</div></div>
+    </div>
+
+    <h3>Заявки на оплату</h3>
+    <div class="box" id="adminOrders"><div class="muted">Нет заявок</div></div>
+
+    <h3>Действия</h3>
+    <div class="box">
+      <button class="btn btn-blue" style="height:44px;font-size:13px" onclick="adminStats();adminOrders()">🔄 Обновить</button>
+      <button class="btn" style="height:44px;font-size:13px;margin-top:8px;background:rgba(255,255,255,.06);border:1px solid var(--glass-border)" onclick="adminGrant()">➕ Выдать дни</button>
+      <button class="btn" style="height:44px;font-size:13px;margin-top:8px;background:rgba(255,255,255,.06);border:1px solid var(--glass-border)" onclick="adminSetPlan()">⭐ Сменить тариф</button>
+      <button class="btn" style="height:44px;font-size:13px;margin-top:8px;background:rgba(255,255,255,.06);border:1px solid var(--glass-border)" onclick="adminExport()">💾 Экспорт JSON</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="payModal">
+  <div class="sheet" id="paySheet">
+    <div class="grab"></div>
+    <h3>Оплата подписки</h3>
+    <div class="muted" style="margin-bottom:10px">Тариф: <b id="payPlanLabel">12 месяцев</b> — <b id="paySum2">1 428 ₽</b></div>
+
+    <div class="box" style="padding:10px;margin-bottom:12px">
+      <div class="row" style="border:none;padding:0;margin:0">
+        <span class="v">🔁 Автопродление</span>
+        <label class="switch" style="margin:0">
+          <input type="checkbox" id="autoPayToggle" onchange="setAutoPay(this.checked)">
+          <span></span>
+        </label>
+      </div>
+      <div class="muted" style="margin-top:6px">Автоматическое продление через выбранный способ оплаты.</div>
+    </div>
+
+    <div class="menu-item" onclick="pay('Telegram Stars')"><div class="menu-ico">⭐</div><div class="menu-label">Telegram Stars</div></div>
+    <div class="menu-item" onclick="pay('Crypto')"><div class="menu-ico">🪙</div><div class="menu-label">USDT / TON (CryptoBot)</div></div>
+    <div class="menu-item" onclick="pay('Кошелёк')"><div class="menu-ico">👛</div><div class="menu-label">Перевод на кошелёк</div></div>
+    <div class="menu-item" onclick="pay('Карта')"><div class="menu-ico">💳</div><div class="menu-label">Перевод на карту</div></div>
+    <button class="btn btn-red" style="height:48px;font-size:14px;margin-top:14px" onclick="closePay()">Отмена</button>
+  </div>
+</div>
+
+<div class="modal" id="emailModal">
+  <div class="sheet">
+    <div class="grab"></div>
+    <h3>Привязка email</h3>
+    <div class="muted" style="margin-bottom:12px">Укажите почту для входа в личный кабинет через браузер.</div>
+    <input class="input" id="emailInput" type="email" placeholder="your@email.com" />
+    <button class="btn btn-blue" style="height:48px;font-size:14px" onclick="bindEmail()">Привязать</button>
+    <button class="btn" style="height:44px;font-size:13px;margin-top:8px;background:rgba(255,255,255,.06);border:1px solid var(--glass-border)" onclick="closeModal('emailModal')">Отмена</button>
+  </div>
+</div>
+
+<div class="modal" id="promoModal">
+  <div class="sheet">
+    <div class="grab"></div>
+    <h3>Ввод промокода</h3>
+    <div class="muted" style="margin-bottom:12px">Введите код, чтобы получить бонусные дни.</div>
+    <input class="input" id="promoInput" type="text" placeholder="NORD2026" />
+    <button class="btn btn-green" style="height:48px;font-size:14px" onclick="applyPromo()">Применить</button>
+    <button class="btn" style="height:44px;font-size:13px;margin-top:8px;background:rgba(255,255,255,.06);border:1px solid var(--glass-border)" onclick="closeModal('promoModal')">Отмена</button>
+  </div>
+</div>
+
+<div class="modal" id="connectModal">
+  <div class="sheet">
+    <div class="grab"></div>
+    <h3>Подключение VPN</h3>
+    <div class="muted" style="margin-bottom:14px">Нет активной подписки. Выберите тариф, чтобы получить ключ и подключиться.</div>
+    <button class="btn btn-green" style="height:48px;font-size:14px" onclick="closeModal('connectModal');go('subs')">Выбрать тариф</button>
+    <button class="btn" style="height:44px;font-size:13px;margin-top:8px;background:rgba(255,255,255,.06);border:1px solid var(--glass-border)" onclick="closeModal('connectModal')">Позже</button>
+  </div>
+</div>
+
+<div class="modal" id="adminLoginModal">
+  <div class="sheet">
+    <div class="grab"></div>
+    <h3>Вход в админ-панель</h3>
+    <div class="muted" style="margin-bottom:12px">Введите пароль администратора.</div>
+    <input class="input" id="adminPassInput" type="password" placeholder="Пароль" />
+    <button class="btn btn-red" style="height:48px;font-size:14px" onclick="adminLogin()">Войти</button>
+    <button class="btn" style="height:44px;font-size:13px;margin-top:8px;background:rgba(255,255,255,.06);border:1px solid var(--glass-border)" onclick="closeModal('adminLoginModal')">Отмена</button>
+  </div>
+</div>
+
+<div class="modal" id="settingsModal">
+  <div class="sheet">
+    <div class="grab"></div>
+    <h3>Настройки</h3>
+    <div class="box" style="margin-top:8px">
+      <div class="row">
+        <span class="k">Звук</span>
+        <label class="switch"><input type="checkbox" id="setSound" onchange="saveSetting('sound', this.checked)"><span></span></label>
+      </div>
+      <div class="row">
+        <span class="k">Вибрация</span>
+        <label class="switch"><input type="checkbox" id="setVibro" onchange="saveSetting('vibro', this.checked)"><span></span></label>
+      </div>
+      <div class="row">
+        <span class="k">Автопродление</span>
+        <label class="switch"><input type="checkbox" id="setAuto" onchange="saveSetting('auto', this.checked)"><span></span></label>
+      </div>
+      <div class="row">
+        <span class="k">Язык</span>
+        <select id="setLang" class="input" style="width:140px;height:38px;margin:0" onchange="saveSetting('lang', this.value)">
+          <option value="ru">Русский</option>
+          <option value="en">English</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn btn-blue" style="height:44px;font-size:14px" onclick="closeModal('settingsModal');toast('Сохранено')">Готово</button>
+  </div>
+</div>
+
+<nav class="tabbar">
+  <div class="tab active" data-tab="home" onclick="go('home')">
+    <svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9z"/></svg>
+    <span>Главная</span>
+  </div>
+  <div class="tab" data-tab="subs" onclick="go('subs')">
+    <svg viewBox="0 0 24 24"><path d="M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h10v2H4v-2z"/></svg>
+    <span>Подписка</span>
+  </div>
+  <div class="tab-center" data-tab="tap" onclick="go('tap')">
+    <div class="fab">
+      <svg viewBox="0 0 24 24"><path d="M12 2c2.7 0 5 2.3 5 5v3h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h1V7c0-2.7 2.3-5 5-5zm0 2a3 3 0 0 0-3 3v3h6V7a3 3 0 0 0-3-3z"/></svg>
+    </div>
+    <span>Тапай</span>
+  </div>
+  <div class="tab" data-tab="profile" onclick="go('profile')">
+    <svg viewBox="0 0 24 24"><path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-4 0-8 2-8 5v1h16v-1c0-3-4-5-8-5z"/></svg>
+    <span>Профиль</span>
+  </div>
+  <div class="tab" data-tab="more" onclick="go('more')">
+    <svg viewBox="0 0 24 24"><path d="M6 10h.01M12 10h.01M18 10h.01M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/></svg>
+    <span>Ещё</span>
+  </div>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API_BASE = 'https://ВАШ-ДОМЕН';
+
+const DEFAULT_STATE = {
+  subUntil: 0, plan: null, maxDevices: 1, devices: [],
+  tapSeconds: 0, coins: 0, energy: 1250, maxEnergy: 1250,
+  email: null, promoUsed: [], theme: 'dark'
+};
+let state = loadState();
+function loadState(){
+  try { const raw = localStorage.getItem('nordvpn_state');
+    if (raw) return {...DEFAULT_STATE, ...JSON.parse(raw)}; } catch(e){}
+  return {...DEFAULT_STATE};
+}
+function saveState(){ localStorage.setItem('nordvpn_state', JSON.stringify(state)); }
+
+function setTheme(name){
+  state.theme = name; saveState();
+  if (name === 'dark') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', name);
+  document.querySelectorAll('.theme-swatch').forEach(s=>{
+    s.classList.toggle('active', s.dataset.theme === name);
+  });
+  tg?.HapticFeedback?.selectionChanged?.();
+  toast('Тема: ' + name);
+}
+function applyTheme(){
+  const t = state.theme || 'dark';
+  if (t !== 'dark') document.documentElement.setAttribute('data-theme', t);
+  document.querySelectorAll('.theme-swatch').forEach(s=>{
+    s.classList.toggle('active', s.dataset.theme === t);
+  });
+}
+applyTheme();
+
+const tg = window.Telegram?.WebApp;
+const tgUser = tg?.initDataUnsafe?.user;
+let isAdminFlag = false;
+
+if (tg) {
+  tg.ready(); tg.expand();
+  tg.setHeaderColor?.('#0b0d10'); tg.setBackgroundColor?.('#0b0d10');
+  if (tgUser) {
+    const un = '@' + (tgUser.username || tgUser.first_name || 'user');
+    document.getElementById('username').textContent = un;
+    document.getElementById('profileUsername').textContent = un;
+    document.getElementById('profileName').textContent = (tgUser.first_name || '') + ' ' + (tgUser.last_name || '');
+    document.getElementById('profileTitle').textContent = 'Профиль ' + tgUser.id;
+    document.getElementById('avatarLetter').textContent = (tgUser.first_name || 'U')[0].toUpperCase();
+    document.getElementById('refLink').textContent = 't.me/nordvpnbot?start=' + tgUser.id;
+  }
+}
+
+function formatTime(totalSec){
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  return `${h} ч ${String(m).padStart(2,'0')} мин ${String(s).padStart(2,'0')} сек`;
+}
+function formatDate(ts){
+  if (!ts) return '—';
+  const d = new Date(ts);
+  return String(d.getDate()).padStart(2,'0') + '.' +
+         String(d.getMonth()+1).padStart(2,'0') + '.' + d.getFullYear();
+}
+function daysLeft(){
+  if (!state.subUntil) return 0;
+  return Math.max(0, Math.ceil((state.subUntil - Date.now()) / 86400000));
+}
+function isActive(){ return state.subUntil > Date.now(); }
+function isUnlimited(){ return (state.plan === 'life' || state.plan === 'premium') && isActive(); }
+function isPremium(){ return state.plan === 'premium' && isActive(); }
+
+function render(){
+  const active = isActive();
+  const days = daysLeft();
+  const unlim = isUnlimited();
+  const prem = isPremium();
+
+  const pill = document.getElementById('statusPill');
+  const statusText = document.getElementById('statusText');
+  pill.classList.toggle('inactive', !active);
+  pill.classList.toggle('premium', prem);
+  statusText.textContent = active
+    ? (prem ? 'VPN PREMIUM ∞' : (unlim ? 'VPN БЕЗЛИМИТ ∞' : 'VPN АКТИВЕН'))
+    : 'VPN НЕ АКТИВЕН';
+
+  document.getElementById('untilLabel').textContent = active
+    ? (unlim ? 'навсегда' : 'до ' + formatDate(state.subUntil)) : 'до —';
+  document.getElementById('daysLeft').textContent = active ? (unlim ? '∞' : days) : 0;
+  document.getElementById('hoursSub').textContent = prem ? '— PREMIUM —' : (unlim ? '— безлимит —' : '— дней —');
+  document.getElementById('devCounter').textContent = `${state.devices.length} из ${state.maxDevices}`;
+
+  const orn = document.getElementById('ornament');
+  orn.classList.toggle('premium', prem);
+
+  const subStatus = document.getElementById('subStatusLabel');
+  subStatus.textContent = active ? (prem ? '● Premium' : (unlim ? '● Безлимит' : '● Активна')) : '● Не активна';
+  subStatus.style.color = active ? (prem ? '#ffd700' : '#39e27f') : '#ff6b70';
+  document.getElementById('subPlanLabel').textContent = state.plan ? PLANS[state.plan].label : 'Отсутствует';
+  document.getElementById('subUntilLabel').textContent = active
+    ? (unlim ? 'навсегда' : formatDate(state.subUntil)) : '—';
+  document.getElementById('subLeftLabel').textContent = active ? (unlim ? '∞' : days + ' дн.') : '0 дней';
+  document.getElementById('subKey').textContent = active
+    ? `https://sub.nordvpn.example/sub/${hashKey()}` : '— нет активной подписки —';
+  document.getElementById('trafficLabel').textContent = active
+    ? (unlim ? '∞ безлимит' : '12 ГБ из 100 ГБ') : '0 ГБ из 0 ГБ';
+  document.getElementById('trafficBar').style.width = active ? (unlim ? '100%' : '12%') : '0%';
+
+  const tag = document.getElementById('profileTag');
+  tag.textContent = active
+    ? (prem ? '★ Premium' : (unlim ? '✓ Безлимит' : '✓ Standart'))
+    : '✗ Не активна';
+  tag.classList.toggle('inactive', !active);
+  tag.classList.toggle('premium', prem);
+  document.getElementById('avatarLetter').classList.toggle('premium', prem);
+
+  document.getElementById('profDevVal').textContent = `${state.devices.length} / ${state.maxDevices}`;
+  document.getElementById('profDevMini').textContent = active
+    ? (state.devices.length >= state.maxDevices ? 'Лимит тарифа исчерпан' : 'Можно добавить ещё')
+    : 'Нет подписки';
+  document.getElementById('profileTapVal').textContent = formatTime(state.tapSeconds);
+
+  if (!tapDirty){
+    document.getElementById('tapTimer').textContent = formatTime(state.tapSeconds);
+    document.getElementById('coinVal').textContent = state.coins;
+    document.getElementById('energyVal').textContent = state.energy + ' / ' + state.maxEnergy;
+  }
+  document.getElementById('devTitle').textContent = `Устройства (${state.devices.length} из ${state.maxDevices})`;
+  renderDevices();
+}
+
+function hashKey(){
+  const s = 'nordvpn' + (state.subUntil || 0);
+  let h = 0; for (let i=0;i<s.length;i++) h = (h*31 + s.charCodeAt(i))|0;
+  return Math.abs(h).toString(16).padStart(8,'0');
+}
+
+function renderDevices(){
+  const box = document.getElementById('devicesBox');
+  if (!state.devices.length){
+    box.innerHTML = `<div class="muted">Устройств пока нет.</div>`;
+  } else {
+    box.innerHTML = state.devices.map(d => `
+      <div class="dev">
+        <div class="dev-ico">${d.icon||'📱'}</div>
+        <div>
+          <div class="dev-name">${d.name}</div>
+          <div class="dev-sub">${d.sub}</div>
+        </div>
+        <div class="dev-del" onclick="removeDevice('${d.id}')">Удалить</div>
+      </div>`).join('');
+  }
+  box.insertAdjacentHTML('beforeend',
+    `<button class="btn btn-blue" style="margin-top:12px;height:48px;font-size:14px" onclick="addDevice()">＋ Добавить устройство</button>`);
+}
+
+function go(name){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  const scr = document.getElementById('screen-'+name);
+  if (scr) scr.classList.add('active');
+  document.querySelectorAll('.tab, .tab-center').forEach(t=>{
+    t.classList.toggle('active', t.dataset.tab===name);
+  });
+  window.scrollTo({top:0,behavior:'smooth'});
+  tg?.HapticFeedback?.selectionChanged?.();
+  render();
+}
+
+function openModal(id){ document.getElementById(id).classList.add('open'); }
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+function openPay(){ openModal('payModal'); }
+function closePay(){ closeModal('payModal'); }
+
+const PLANS = {
+  month:{label:'1 месяц', sum:'199 ₽', days:30, devices:1, unlimited:false, premium:false},
+  year:{label:'12 месяцев', sum:'1 428 ₽', days:365, devices:3, unlimited:false, premium:false},
+  life:{label:'Навсегда', sum:'4 990 ₽', days:36500, devices:5, unlimited:true, premium:false},
+  premium:{label:'Premium', sum:'5 990 ₽', days:365, devices:10, unlimited:true, premium:true}
+};
+let selectedPlan = 'year';
+function selectPlan(el){
+  document.querySelectorAll('.plan').forEach(p=>p.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedPlan = el.dataset.plan;
+  updatePayLabels();
+  tg?.HapticFeedback?.selectionChanged?.();
+}
+function selectPlanByKey(key){
+  const el = document.querySelector(`.plan[data-plan="${key}"]`);
+  if (el){ selectPlan(el); setTimeout(()=>openPay(), 300); }
+}
+function updatePayLabels(){
+  const p = PLANS[selectedPlan];
+  document.getElementById('paySum').textContent = p.sum;
+  document.getElementById('paySum2').textContent = p.sum;
+  document.getElementById('payPlanLabel').textContent = p.label;
+}
+updatePayLabels();
+
+async function api(path, data){
+  const r = await fetch(API_BASE + path, {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({init_data: tg.initData, ...data})
+  });
+  return r.json();
+}
+
+let lastMethod = 'Crypto';
+async function pay(method){
+  lastMethod = method;
+  const p = PLANS[selectedPlan];
+  const sheet = document.getElementById('paySheet');
+  sheet.innerHTML = `
+    <div class="grab"></div>
+    <h3>Создание счёта…</h3>
+    <div class="spinner"></div>
+    <div class="muted" style="text-align:center">${method} • ${p.sum}</div>`;
+
+  try {
+    const data = await api('/api/create-invoice', {plan: selectedPlan, method});
+    if (!data.ok) throw new Error(data.error || 'Ошибка');
+
+    if (method === 'Telegram Stars' && data.invoice_link){
+      tg.openInvoice(data.invoice_link, (status) => {
+        if (status === 'paid'){ toast('Оплачено ✅'); setTimeout(()=>location.reload(), 1200); }
+        else toast('Оплата не завершена');
+      });
+      closePay(); return;
+    }
+
+    if (data.wallet){
+      sheet.innerHTML = `
+        <div class="grab"></div>
+        <h3>Оплата на кошелёк</h3>
+        <div class="muted" style="text-align:center;margin-bottom:12px">
+          Сумма: <b>${data.sum} ₽</b> в ${data.asset}<br>Переведите и нажмите «Я оплатил»
+        </div>
+        <div class="key-box">
+          <code>${data.wallet}</code>
+          <button class="copy-btn" onclick="navigator.clipboard.writeText('${data.wallet}')">Копировать</button>
+        </div>
+        <button class="btn btn-green" style="height:48px;font-size:14px;margin-top:12px"
+                onclick="confirmPay('${data.order_id}')">Я оплатил</button>
+        <button class="btn" style="height:44px;font-size:13px;margin-top:8px;background:rgba(255,255,255,.06);border:1px solid var(--glass-border)"
+                onclick="closePay()">Закрыть</button>`;
+      return;
+    }
+
+    if (data.card){
+      sheet.innerHTML = `
+        <div class="grab"></div>
+        <h3>Оплата картой</h3>
+        <div class="muted" style="text-align:center;margin-bottom:12px">
+          Сумма: <b>${p.sum}</b><br>Переведите и нажмите «Я оплатил»
+        </div>
+        <div class="key-box">
+          <code>${data.card}</code>
+          <button class="copy-btn" onclick="navigator.clipboard.writeText('${data.card}')">Копировать</button>
+        </div>
+        <div class="muted" style="text-align:center;margin-top:8px">Получатель: <b>${data.holder}</b></div>
+        <button class="btn btn-green" style="height:48px;font-size:14px;margin-top:12px"
+                onclick="confirmPay('${data.order_id}')">Я оплатил</button>
+        <button class="btn" style="height:44px;font-size:13px;margin-top:8px;background:rgba(255,255,255,.06);border:1px solid var(--glass-border)"
+                onclick="closePay()">Закрыть</button>`;
+      return;
+    }
+
+    sheet.innerHTML = `
+      <div class="grab"></div>
+      <h3>Оплата</h3>
+      <div class="muted" style="text-align:center;margin-bottom:12px">${method} • <b>${p.sum}</b></div>
+      ${data.qr ? `<img src="${data.qr}" style="width:200px;height:200px;margin:0 auto 12px;display:block;border-radius:16px;background:#fff;padding:8px">` : ''}
+      <div class="key-box">
+        <code>${data.pay_url || ''}</code>
+        <button class="copy-btn" onclick="navigator.clipboard.writeText('${data.pay_url}')">Копировать</button>
+      </div>
+      <button class="btn btn-green" style="height:48px;font-size:14px;margin-top:12px"
+              onclick="tg.openLink('${data.pay_url}')">Открыть оплату</button>
+      <button class="btn" style="height:44px;font-size:13px;margin-top:8px;background:rgba(255,255,255,.06);border:1px solid var(--glass-border)"
+              onclick="closePay()">Закрыть</button>`;
+  } catch(e){
+    sheet.innerHTML = `
+      <div class="grab"></div>
+      <h3>Ошибка</h3>
+      <div class="muted" style="text-align:center;margin-bottom:12px">${e.message}</div>
+      <button class="btn btn-red" style="height:48px;font-size:14px" onclick="closePay()">Закрыть</button>`;
+  }
+}
+
+async function confirmPay(orderId){
+  const d = await api('/api/card/confirm', {order_id: orderId});
+  if (d.ok){ toast('Заявка отправлена. Ожидайте подтверждения.'); closePay(); }
+  else toast('Не удалось отправить');
+}
+
+let autoPay = localStorage.getItem('nordvpn_autopay') === '1';
+document.addEventListener('DOMContentLoaded', ()=>{
+  const t = document.getElementById('autoPayToggle');
+  if (t) t.checked = autoPay;
+});
+function setAutoPay(on){
+  autoPay = on;
+  localStorage.setItem('nordvpn_autopay', on ? '1' : '0');
+  localStorage.setItem('setting_auto', on ? 'true' : 'false');
+  toast(on ? 'Автопродление включено' : 'Автопродление выключено');
+  tg?.HapticFeedback?.impactOccurred('light');
+  api('/api/autopay', {plan: selectedPlan, method: lastMethod, enabled: on}).catch(()=>{});
+}
+
+function connectVpn(){
+  tg?.HapticFeedback?.impactOccurred('medium');
+  if (!isActive()){ openModal('connectModal'); return; }
+  toast(isPremium() ? 'VPN PREMIUM ∞ подключён ★' :
+        isUnlimited() ? 'VPN БЕЗЛИМИТ подключён ∞' : 'VPN подключён ✅');
+}
+
+function addDevice(){
+  if (!isActive()) return toast('Сначала оформите подписку');
+  if (state.devices.length >= state.maxDevices) return toast('Лимит устройств исчерпан. Обновите тариф.');
+  const n = state.devices.length + 1;
+  state.devices.push({id:'dev'+Date.now(), icon:'💻', name:'Устройство '+n, sub:'Windows • активно'});
+  saveState(); render();
+  toast('Устройство добавлено');
+}
+function removeDevice(id){
+  const idx = state.devices.findIndex(d=>d.id===id);
+  if (idx === -1) return;
+  if (state.devices[idx].id === 'this') return toast('Нельзя удалить основное устройство');
+  state.devices.splice(idx,1);
+  saveState(); render();
+  toast('Устройство удалено');
+}
+
+function copyKey(){
+  const txt = document.getElementById('subKey').textContent;
+  if (txt.startsWith('—')) return toast('Ключ появится после оплаты');
+  navigator.clipboard?.writeText(txt).then(()=>toast('Ключ скопирован'));
+}
+function copyRef(){
+  const txt = document.getElementById('refLink').textContent;
+  navigator.clipboard?.writeText(txt).then(()=>toast('Ссылка скопирована'));
+}
+
+function bindEmail(){
+  const v = document.getElementById('emailInput').value.trim();
+  if (!v.includes('@') || v.length < 5) return toast('Введите корректный email');
+  state.email = v; saveState(); closeModal('emailModal');
+  toast('Email привязан: ' + v);
+  document.getElementById('emailCard').innerHTML = `
+    <div class="snow">🎄</div>
+    <div class="mail-ico">✅</div>
+    <h4>Email привязан</h4>
+    <p>Почта: <b>${v}</b>. Теперь можно входить с сайта.</p>`;
+}
+
+const PROMOS = {'NORD2026':'+3 дня','START24':'+1 день','WINTER':'+7 дней'};
+function applyPromo(){
+  const code = document.getElementById('promoInput').value.trim().toUpperCase();
+  if (!code) return toast('Введите промокод');
+  if (state.promoUsed.includes(code)) return toast('Промокод уже использован');
+  const reward = PROMOS[code];
+  if (!reward) return toast('Промокод не найден');
+  const days = parseInt(reward.match(/\d+/)[0]);
+  state.subUntil = Math.max(Date.now(), state.subUntil||0) + days*86400000;
+  state.promoUsed.push(code);
+  saveState(); render(); closeModal('promoModal');
+  toast(`Промокод применён: ${reward}`); confetti();
+}
+
+const capBig = document.getElementById('capBig');
+const tapTimerEl = document.getElementById('tapTimer');
+const coinEl = document.getElementById('coinVal');
+const energyEl = document.getElementById('energyVal');
+const profileTapEl = document.getElementById('profileTapVal');
+
+let tapDirty = false;
+const TAP_QUEUE = [];
+let lastHaptic = 0;
+
+function flushTap(){
+  if (!tapDirty) return;
+  tapDirty = false;
+  const n = TAP_QUEUE.length;
+  if (n === 0) return;
+  TAP_QUEUE.length = 0;
+
+  const rect = capBig.getBoundingClientRect();
+  const plus = document.createElement('div');
+  plus.className = 'float-plus';
+  plus.textContent = n > 1 ? `+${n*10}s` : '+10s';
+  plus.style.left = (rect.left + rect.width/2) + 'px';
+  plus.style.top  = (rect.top + rect.height/2) + 'px';
+  document.body.appendChild(plus);
+  setTimeout(()=>plus.remove(), 600);
+
+  tapTimerEl.textContent = formatTime(state.tapSeconds);
+  coinEl.textContent = state.coins;
+  energyEl.textContent = state.energy + ' / ' + state.maxEnergy;
+  if (profileTapEl) profileTapEl.textContent = formatTime(state.tapSeconds);
+
+  tapTimerEl.classList.remove('bump'); void tapTimerEl.offsetWidth;
+  tapTimerEl.classList.add('bump');
+  setTimeout(()=>tapTimerEl.classList.remove('bump'), 160);
+
+  const now = performance.now();
+  if (now - lastHaptic > 40){
+    lastHaptic = now;
+    tg?.HapticFeedback?.impactOccurred('light');
+  }
+  saveState();
+}
+
+capBig.addEventListener('pointerdown', (e)=>{
+  e.preventDefault();
+  if (state.energy <= 0){ toast('Энергия закончилась'); return; }
+  state.tapSeconds += 10;
+  state.coins += 1;
+  state.energy -= 1;
+  TAP_QUEUE.push(1);
+  tapDirty = true;
+
+  capBig.classList.remove('tap-anim');
+  void capBig.offsetWidth;
+  capBig.classList.add('tap-anim');
+
+  requestAnimationFrame(flushTap);
+}, {passive: false});
+
+function exchangeCoins(){
+  if (state.coins < 100) return toast('Нужно минимум 100 монет');
+  state.coins -= 100;
+  state.tapSeconds += 24*3600;
+  if (isActive() && !isUnlimited()) state.subUntil += 24*3600*1000;
+  saveState();
+  coinEl.textContent = state.coins;
+  tapTimerEl.textContent = formatTime(state.tapSeconds);
+  if (profileTapEl) profileTapEl.textContent = formatTime(state.tapSeconds);
+  toast('+1 день к подписке');
+  confetti();
+}
+
+function spinRoulette(){
+  const prizes = ['+1 день','+10 монет','+100 сек','Пусто','+3 дня','+50 монет'];
+  toast('Крутим…');
+  setTimeout(()=>{
+    const prize = prizes[Math.floor(Math.random()*prizes.length)];
+    if (prize === '+1 день' && !isUnlimited()) state.subUntil = Math.max(Date.now(), state.subUntil||0) + 86400000;
+    if (prize === '+3 дня' && !isUnlimited()) state.subUntil = Math.max(Date.now(), state.subUntil||0) + 3*86400000;
+    if (prize === '+10 монет') state.coins += 10;
+    if (prize === '+50 монет') state.coins += 50;
+    if (prize === '+100 сек') state.tapSeconds += 100;
+    saveState(); render();
+    toast('Выпало: ' + prize);
+    if (prize !== 'Пусто') confetti();
+  }, 900);
+}
+
+let toastTimer;
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('show'), 1800);
+}
+function confetti(){
+  const colors = ['#ff2d35','#39e27f','#2ea8ff','#f5d78e','#fff'];
+  for (let i=0;i<26;i++){
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    c.style.background = colors[Math.floor(Math.random()*colors.length)];
+    c.style.left = (window.innerWidth/2)+'px';
+    c.style.top  = (window.innerHeight/2)+'px';
+    c.style.setProperty('--dx', (Math.random()*400-200)+'px');
+    c.style.setProperty('--dy', (Math.random()*400-200)+'px');
+    document.body.appendChild(c); setTimeout(()=>c.remove(), 1600);
+  }
+}
+
+async function adminLogin(){
+  const pass = document.getElementById('adminPassInput').value;
+  if (!pass) return toast('Введите пароль');
+  const d = await api('/api/admin/login', {password: pass});
+  if (d.ok){
+    closeModal('adminLoginModal');
+    toast('Доступ разрешён');
+    go('admin');
+    adminStats(); adminOrders(); adminSearchUsers();
+  } else {
+    toast('Неверный пароль');
+    tg?.HapticFeedback?.notificationOccurred?.('error');
+  }
+}
+
+function saveSetting(key, val){
+  localStorage.setItem('setting_' + key, String(val));
+  if (key === 'auto'){ autoPay = !!val; localStorage.setItem('nordvpn_autopay', val ? '1' : '0'); }
+  toast('Настройка сохранена');
+}
+function loadSettings(){
+  const s = (k)=>localStorage.getItem('setting_'+k);
+  const set = (id, k, def)=>{ const el=document.getElementById(id);
+    if(el) el.checked = s(k) === 'true' || (s(k)===null && def); };
+  set('setSound','sound', true);
+  set('setVibro','vibro', true);
+  set('setAuto','auto', autoPay);
+  const lang = document.getElementById('setLang');
+  if (lang && s('lang')) lang.value = s('lang');
+}
+
+async function adminStats(){
+  const d = await api('/api/admin/stats', {});
+  if (!d.ok) return;
+  document.getElementById('admTotal').textContent = d.users_total;
+  document.getElementById('admActive').textContent = d.users_active;
+  document.getElementById('admRevToday').textContent = d.revenue_today + ' ₽';
+  document.getElementById('admCardPending').textContent = d.card_pending;
+}
+async function adminOrders(){
+  const d = await api('/api/admin/overview', {});
+  if (!d.ok || !d.pending.length){
+    document.getElementById('adminOrders').innerHTML = '<div class="muted">Нет заявок</div>';
+    return;
+  }
+  document.getElementById('adminOrders').innerHTML = d.pending.map(o => `
+    <div class="admin-row">
+      <div>
+        <div class="who">#${o.uid} — ${o.sum} ₽</div>
+        <div class="meta">${o.order_id}</div>
+      </div>
+      <button class="copy-btn" style="margin-left:auto" onclick="adminApprove('${o.order_id}')">Подтвердить</button>
+    </div>`).join('');
+}
+async function adminApprove(oid){
+  const d = await api('/api/admin/card/approve', {order_id: oid});
+  toast(d.ok ? 'Подписка активирована' : 'Ошибка');
+  adminOrders(); adminStats();
+}
+async function adminSearchUsers(){
+  const q = document.getElementById('adminSearch').value.trim();
+  const d = await api('/api/admin/users', {q});
+  if (!d.ok) return;
+  document.getElementById('adminUsersList').innerHTML = d.users.map(u => `
+    <div class="admin-row" onclick="adminUserDetail(${u.id})">
+      <div>
+        <div class="who">${u.name} <span class="meta">#${u.id}</span>
+          ${u.banned ? '<span class="admin-badge ban">BAN</span>' : ''}
+          ${u.plan === 'premium' ? '<span class="admin-badge premium">PREMIUM</span>' : ''}</div>
+        <div class="meta">@${u.username || '—'} • ${u.plan || 'нет'} • ${u.active ? 'активен' : 'не активен'}</div>
+      </div>
+      <span class="admin-badge ${u.active ? '' : 'no'}" style="margin-left:auto">${u.active ? 'OK' : '—'}</span>
+    </div>`).join('') || '<div class="muted">Не найдено</div>';
+}
+async function adminUserDetail(uid){
+  const d = await api('/api/admin/user', {user_id: uid});
+  if (!d.ok) return;
+  const u = d.user;
+  const action = prompt(
+    `#${u.id}\n${u.name}\n@${u.username}\nТариф: ${u.plan || 'нет'}\nАктивен: ${u.active}\n` +
+    `Забанен: ${u.banned}\n\n` +
+    `1 — выдать 7 дней\n2 — выдать 30 дней\n3 — снять подписку\n` +
+    `4 — забанить\n5 — разбанить\n6 — выдать безлимит (Навсегда)\n` +
+    `7 — выдать Premium`
+  );
+  if (action === '1') await api('/api/admin/grant', {user_id: uid, days: 7});
+  if (action === '2') await api('/api/admin/grant', {user_id: uid, days: 30});
+  if (action === '3') await api('/api/admin/revoke', {user_id: uid});
+  if (action === '4') await api('/api/admin/ban', {user_id: uid, banned: true});
+  if (action === '5') await api('/api/admin/ban', {user_id: uid, banned: false});
+  if (action === '6') await api('/api/admin/set_plan', {user_id: uid, plan: 'life'});
+  if (action === '7') await api('/api/admin/set_plan', {user_id: uid, plan: 'premium'});
+  toast('Готово'); adminSearchUsers(); adminStats();
+}
+async function adminGrant(){
+  const uid = prompt('ID пользователя:'); if (!uid) return;
+  const days = prompt('Сколько дней?', '7'); if (!days) return;
+  await api('/api/admin/grant', {user_id: +uid, days: +days});
+  toast('Выдано'); adminStats();
+}
+async function adminSetPlan(){
+  const uid = prompt('ID пользователя:'); if (!uid) return;
+  const plan = prompt('Тариф (month / year / life / premium):', 'premium'); if (!plan) return;
+  const d = await api('/api/admin/set_plan', {user_id: +uid, plan});
+  toast(d.ok ? 'Тариф изменён' : 'Ошибка');
+  adminStats();
+}
+async function adminExport(){
+  const d = await api('/api/admin/export', {});
+  const blob = new Blob([JSON.stringify(d, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'nordvpn_export.json'; a.click();
+}
+
+async function checkAdmin(){
+  try {
+    const d = await api('/api/me', {});
+    if (d.ok && d.is_admin){
+      isAdminFlag = true;
+    }
+    if (d.ok && d.active && d.until){
+      state.subUntil = d.until * 1000;
+      state.plan = d.plan;
+      if (d.plan === 'life' || d.plan === 'premium'){
+        state.subUntil = Date.now() + 36500*86400000;
+      }
+      saveState(); render();
+    }
+  } catch(e){ console.warn('me error', e); }
+}
+
+document.querySelectorAll('.modal').forEach(m=>{
+  m.addEventListener('click', (e)=>{ if (e.target === m) m.classList.remove('open'); });
+});
+
+document.querySelectorAll('.btn').forEach(b=>{
+  b.addEventListener('pointerdown', e=>{
+    const r = b.getBoundingClientRect();
+    const rp = document.createElement('span');
+    rp.className = 'ripple';
+    rp.style.left = (e.clientX - r.left) + 'px';
+    rp.style.top  = (e.clientY - r.top) + 'px';
+    rp.style.width = rp.style.height = '20px';
+    b.appendChild(rp);
+    setTimeout(()=>rp.remove(), 600);
+  });
+});
+
+document.addEventListener('DOMContentLoaded', loadSettings);
+
+render();
+checkAdmin();
+setInterval(render, 60000);
+</script>
+</body>
+</html>
